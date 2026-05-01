@@ -770,7 +770,13 @@ public:
                     continue;
                 }
                 auto * ctn = static_cast<roaring::internal::array_container_t *>(ctns[i]);
-                memcpy(ctn->array + ctn->cardinality, bit_buffer[i].data(), cnt[i] * sizeof(UInt16));
+                if constexpr (std::endian::native == std::endian::little)
+                    memcpy(ctn->array + ctn->cardinality, bit_buffer[i].data(), cnt[i] * sizeof(UInt16));
+                else
+                {
+                    for (size_t j = 0; j < cnt[i]; ++j)
+                        ctn->array[ctn->cardinality + j] = bit_buffer[i][j];
+                }
                 ctn->cardinality += cnt[i];
             }
         }
@@ -879,7 +885,11 @@ public:
                 if (types[col] == ARRAY_CONTAINER_TYPE)
                 {
                     auto * ctn = reinterpret_cast<roaring::internal::array_container_t *>(ctns[col]);
-                    memcpy(ctn->array + ctn->cardinality, &index, sizeof(UInt16));
+                    if constexpr (std::endian::native == std::endian::little)
+                        memcpy(ctn->array + ctn->cardinality, &index, sizeof(UInt16));
+                    else
+                        ctn->array[ctn->cardinality] = static_cast<UInt16>(index);
+
                     ctn->cardinality += 1;
                     continue;
                 }
@@ -962,7 +972,13 @@ public:
                 if (types[i] == ARRAY_CONTAINER_TYPE)
                 {
                     auto * ctn = reinterpret_cast<roaring::internal::array_container_t *>(ctns[i]);
-                    memcpy(ctn->array + ctn->cardinality, bit_buffer[i].data(), cnt[i] * sizeof(UInt16));
+                    if constexpr (std::endian::native == std::endian::little)
+                        memcpy(ctn->array + ctn->cardinality, bit_buffer[i].data(), cnt[i] * sizeof(UInt16));
+                    else
+                    {
+                        for (size_t j = 0; j < cnt[i]; ++j)
+                            ctn->array[ctn->cardinality + j] = bit_buffer[i][j];
+                    }
                     ctn->cardinality += cnt[i];
                     continue;
                 }
@@ -1748,12 +1764,12 @@ public:
 
     void read(DB::ReadBuffer & in)
     {
-        readBinary(integer_bit_num, in);
-        readBinary(fraction_bit_num, in);
+        readBinaryLittleEndian(integer_bit_num, in);
+        readBinaryLittleEndian(fraction_bit_num, in);
 
         zero_indexes = std::make_shared<Roaring>();
         UInt8 is_zero_indexes_empty = 0;
-        readBinary(is_zero_indexes_empty, in);
+        readBinaryLittleEndian(is_zero_indexes_empty, in);
         if (is_zero_indexes_empty == 0)
         {
             zero_indexes->read(in);
@@ -1769,7 +1785,7 @@ public:
         for (size_t i = 0; i < total_bit_num; ++i)
         {
             UInt8 is_empty = 0;
-            readBinary(is_empty, in);
+            readBinaryLittleEndian(is_empty, in);
             if (is_empty == 1)
                 continue;
             else if (is_empty != 0)
@@ -1780,13 +1796,13 @@ public:
 
     void write(DB::WriteBuffer & out) const
     {
-        writeBinary(integer_bit_num, out);
-        writeBinary(fraction_bit_num, out);
+        writeBinaryLittleEndian(integer_bit_num, out);
+        writeBinaryLittleEndian(fraction_bit_num, out);
 
         UInt8 is_zero_indexes_empty = 0;
         if (zero_indexes->size() == 0)
             is_zero_indexes_empty = 1;
-        writeBinary(is_zero_indexes_empty, out);
+        writeBinaryLittleEndian(is_zero_indexes_empty, out);
         if (is_zero_indexes_empty == 0)
             zero_indexes->write(out);
 
@@ -1796,7 +1812,7 @@ public:
             UInt8 is_empty = 0;
             if (getDataArrayAt(i)->size() == 0)
                 is_empty = 1;
-            writeBinary(is_empty, out);
+            writeBinaryLittleEndian(is_empty, out);
             if (is_empty == 1)
                 continue;
             getDataArrayAt(i)->write(out);
