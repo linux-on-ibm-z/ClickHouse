@@ -1505,17 +1505,17 @@ void SingleValueDataGeneric::write(WriteBuffer & buf, const ISerialization & ser
 {
     if (!value.isNull())
     {
-        writeBinary(true, buf);
+        writeBinaryLittleEndian(true, buf);
         serialization.serializeBinary(value, buf, getDefaultFormatSettings());
     }
     else
-        writeBinary(false, buf);
+        writeBinaryLittleEndian(false, buf);
 }
 
 void SingleValueDataGeneric::read(ReadBuffer & buf, const ISerialization & serialization, const DataTypePtr &, Arena *)
 {
     bool is_not_null = false;
-    readBinary(is_not_null, buf);
+    readBinaryLittleEndian(is_not_null, buf);
 
     if (is_not_null)
         serialization.deserializeBinary(value, buf, getDefaultFormatSettings());
@@ -1628,17 +1628,17 @@ void SingleValueDataGenericWithColumn::write(WriteBuffer & buf, const ISerializa
 {
     if (value)
     {
-        writeBinary(true, buf);
+        writeBinaryLittleEndian(true, buf);
         serialization.serializeBinary(*value, 0, buf, getDefaultFormatSettings());
     }
     else
-        writeBinary(false, buf);
+        writeBinaryLittleEndian(false, buf);
 }
 
 void SingleValueDataGenericWithColumn::read(ReadBuffer & buf, const ISerialization & serialization, const DataTypePtr & type, Arena *)
 {
     bool is_not_null = false;
-    readBinary(is_not_null, buf);
+    readBinaryLittleEndian(is_not_null, buf);
 
     if (is_not_null)
     {

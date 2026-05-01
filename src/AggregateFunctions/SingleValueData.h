@@ -114,14 +114,14 @@ struct SingleValueDataFixed
     template <typename Out>
     void write(Out & out, const ISerialization &) const
     {
-        writeBinary(has(), out);
+        writeBinaryLittleEndian(has(), out);
         if (has())
             writeBinaryLittleEndian(value, out);
     }
 
     void read(ReadBuffer & buf, const ISerialization &, const DataTypePtr &, Arena *)
     {
-        readBinary(has_value, buf);
+        readBinaryLittleEndian(has_value, buf);
         if (has())
             readBinaryLittleEndian(value, buf);
     }
