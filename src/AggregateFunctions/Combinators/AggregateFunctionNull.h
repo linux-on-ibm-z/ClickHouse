@@ -222,7 +222,7 @@ public:
     {
         bool flag = getFlag(place);
         if constexpr (serialize_flag)
-            writeBinary(flag, buf);
+            writeBinaryLittleEndian(flag, buf);
         if (flag)
             nested_function->serialize(nestedPlace(place), buf, version);
     }
@@ -238,7 +238,7 @@ public:
     {
         bool flag = getFlag(place);
         if constexpr (serialize_flag)
-            writeBinary(flag, dst);
+            writeBinaryLittleEndian(flag, dst);
         if (flag)
             dst = nested_function->serializeToMemory(nestedPlace(place), dst, version);
         return dst;
@@ -248,7 +248,7 @@ public:
     {
         bool flag = true;
         if constexpr (serialize_flag)
-            readBinary(flag, buf);
+            readBinaryLittleEndian(flag, buf);
         if (flag)
         {
             setFlag(place);
