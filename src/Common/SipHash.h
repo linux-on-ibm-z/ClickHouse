@@ -210,7 +210,12 @@ public:
 inline std::array<char, 16> getSipHash128AsArray(SipHash & sip_hash)
 {
     std::array<char, 16> arr{};
-    *reinterpret_cast<UInt128*>(arr.data()) = sip_hash.get128();
+    UInt128 hash = sip_hash.get128();
+
+    if constexpr (std::endian::native == std::endian::big)
+        DB::transformEndianness<std::endian::little>(hash);
+
+    *reinterpret_cast<UInt128*>(arr.data()) = hash;
     return arr;
 }
 
