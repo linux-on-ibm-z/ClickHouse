@@ -41,6 +41,8 @@ struct AggregationMethodOneNumber
 {
     using Data = TData;
     using Key = typename Data::key_type;
+    /// The key is stored in `Key`, which can be wider than the `FieldType` it holds.
+    using ValueType = FieldType;
     using Mapped = AggregationMethodMapped<Data>;
 
     Data data;
