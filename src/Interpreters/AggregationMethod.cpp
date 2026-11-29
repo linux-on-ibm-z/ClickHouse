@@ -120,7 +120,15 @@ void AggregationMethodSingleLowCardinalityColumn<SingleColumnMethod>::insertKeyI
     if constexpr (std::is_same_v<Key, std::string_view>)
         col->insertData(key.data(), key.size());
     else
-        col->insertData(reinterpret_cast<const char *>(&key), sizeof(key));
+    {
+        /// `Key` can be wider than the value type (`UInt64` for `UInt32`): pass the bytes of the value itself.
+        using ValueType = typename Base::ValueType;
+        const auto * key_holder = reinterpret_cast<const char *>(&key);
+        if constexpr (sizeof(ValueType) < sizeof(Key) && std::endian::native == std::endian::big)
+            col->insertData(key_holder + (sizeof(Key) - sizeof(ValueType)), sizeof(ValueType));
+        else
+            col->insertData(key_holder, sizeof(ValueType));
+    }
 }
 template struct AggregationMethodSingleLowCardinalityColumn<AggregationMethodOneNumber<UInt8, AggregatedDataWithNullableUInt8Key, false>>;
 template struct AggregationMethodSingleLowCardinalityColumn<AggregationMethodOneNumber<UInt16, AggregatedDataWithNullableUInt16Key, false>>;
