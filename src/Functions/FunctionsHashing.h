@@ -1807,6 +1807,13 @@ private:
         /// TODO: executeIntType() for Decimal32/64 leads to incompatible result
         else if (which.isDecimal32()) executeBigIntType<Decimal32, first>(key_cols, icolumn, vec_to);
         else if (which.isDecimal64()) executeBigIntType<Decimal64, first>(key_cols, icolumn, vec_to);
+        /// `DateTime64`, `Time64`, `Time` and `BFloat16` must not go to `executeGeneric`, which hashes the bytes in
+        /// the native byte order and gives different results on big-endian platforms.
+        /// `executeIntType` would give incompatible results for these types.
+        else if (which.isDateTime64()) executeBigIntType<DateTime64, first>(key_cols, icolumn, vec_to);
+        else if (which.isTime64()) executeBigIntType<Time64, first>(key_cols, icolumn, vec_to);
+        else if (which.isTime()) executeBigIntType<Int32, first>(key_cols, icolumn, vec_to);
+        else if (which.isBFloat16()) executeBigIntType<BFloat16, first>(key_cols, icolumn, vec_to);
         else if (which.isDecimal128()) executeBigIntType<Decimal128, first>(key_cols, icolumn, vec_to);
         else if (which.isDecimal256()) executeBigIntType<Decimal256, first>(key_cols, icolumn, vec_to);
         else if (which.isFloat32()) executeIntType<Float32, first>(key_cols, icolumn, vec_to);
