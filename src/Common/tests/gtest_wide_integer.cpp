@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdint>
 #include <limits>
 #include <tuple>
@@ -451,6 +452,87 @@ GTEST_TEST(WideInteger, Shift)
         ASSERT_EQ(0, memcmp(&y, "\xFF\xFF\xFF\xFF\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", sizeof(Int128)));
     else
         ASSERT_EQ(0, memcmp(&y, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xFF\xFF\xFF\xFF", sizeof(Int128)));
+}
+
+
+namespace
+{
+
+template <typename T>
+using Limbs = std::array<UInt64, sizeof(T) / sizeof(UInt64)>;
+
+/// Limbs of a wide integer, the least significant one first, regardless of the host endianness.
+template <typename T>
+Limbs<T> limbs(const T & x)
+{
+    Limbs<T> res;
+    for (unsigned i = 0; i < res.size(); ++i)
+        res[i] = x.items[T::_impl::little(i)];
+    return res;
+}
+
+/// Builds a wide integer from its limbs, the least significant one first, without using any operator of `wide::integer`.
+template <typename T>
+T fromLimbs(const Limbs<T> & values)
+{
+    T res = 0;
+    for (unsigned i = 0; i < values.size(); ++i)
+        res.items[T::_impl::little(i)] = values[i];
+    return res;
+}
+
+/// `|` and `&` of limbs, where `b` has the same number of limbs as `a` or fewer, as if it was zero-extended.
+template <size_t n, size_t m>
+std::array<UInt64, n> orLimbs(std::array<UInt64, n> a, const std::array<UInt64, m> & b)
+{
+    for (size_t i = 0; i < m; ++i)
+        a[i] |= b[i];
+    return a;
+}
+
+template <size_t n, size_t m>
+std::array<UInt64, n> andLimbs(const std::array<UInt64, n> & a, const std::array<UInt64, m> & b)
+{
+    std::array<UInt64, n> res{};
+    for (size_t i = 0; i < m; ++i)
+        res[i] = a[i] & b[i];
+    return res;
+}
+
+}
+
+/// The right-hand side of `|`, `&` and the generic `multiply` can be narrower than the left-hand side.
+/// Its limbs must be taken in the layout of its own type, not of the left-hand side.
+GTEST_TEST(WideInteger, MixedWidthBitwiseAndMultiply)
+{
+    /// The top bit of the 256-bit value is clear, the same limbs are used for the signed types.
+    const Limbs<UInt128> narrow_limbs{0x8899aabbccddeeffULL, 0x0011223344556677ULL};
+    const Limbs<UInt256> wide_limbs{0x0f0f0f0f0f0f0f0fULL, 0xf0f0f0f0f0f0f0f0ULL, 0x1020304050607080ULL, 0x10a0b0c0d0e0f000ULL};
+    const Limbs<UInt512> huge_limbs{
+        0x0123456789abcdefULL, 0xfedcba9876543210ULL, 0x1111222233334444ULL, 0x5555666677778888ULL,
+        0x99990000aaaabbbbULL, 0xccccddddeeeeffffULL, 0x13579bdf02468aceULL, 0x0eca8642fdb97531ULL};
+
+    const UInt128 narrow = fromLimbs<UInt128>(narrow_limbs);
+    const UInt256 wide = fromLimbs<UInt256>(wide_limbs);
+    const UInt512 huge = fromLimbs<UInt512>(huge_limbs);
+
+    EXPECT_EQ(limbs(wide | narrow), orLimbs(wide_limbs, narrow_limbs));
+    EXPECT_EQ(limbs(wide & narrow), andLimbs(wide_limbs, narrow_limbs));
+    EXPECT_EQ(limbs(huge | wide), orLimbs(huge_limbs, wide_limbs));
+    EXPECT_EQ(limbs(huge & wide), andLimbs(huge_limbs, wide_limbs));
+    EXPECT_EQ(limbs(huge | narrow), orLimbs(huge_limbs, narrow_limbs));
+    EXPECT_EQ(limbs(huge & narrow), andLimbs(huge_limbs, narrow_limbs));
+
+    const Int128 signed_narrow = fromLimbs<Int128>(narrow_limbs);
+    const Int256 signed_wide = fromLimbs<Int256>(wide_limbs);
+
+    EXPECT_EQ(limbs(signed_wide | signed_narrow), orLimbs(wide_limbs, narrow_limbs));
+    EXPECT_EQ(limbs(signed_wide & signed_narrow), andLimbs(wide_limbs, narrow_limbs));
+
+    /// Multiplication of 128 and 256 bits does not use `get_item`, only the generic implementation used for 512 bits does.
+    EXPECT_EQ(huge * narrow, huge * UInt512(narrow));
+    EXPECT_EQ(huge * wide, huge * UInt512(wide));
+    EXPECT_EQ(limbs(huge * narrow)[0], huge_limbs[0] * narrow_limbs[0]);
 }
 
 

@@ -751,24 +751,30 @@ struct integer<Bits, Signed>::_impl
     }
 
 private:
+    /// `idx` is an index into `items` of this type, as returned by `little`, `big` or `any`.
+    /// `T` can be narrower than this type and then has a different layout on big-endian,
+    /// so convert `idx` to the number of the limb (0 is the least significant), which `little` does
+    /// because it is its own inverse, and then to an index into `items` of `T`.
     template <typename T>
     constexpr static base_type get_item(const T & x, unsigned idx)
     {
+        const unsigned limb = little(idx);
+
         if constexpr (IsWideInteger<T>::value)
         {
-            if (idx < T::_impl::item_count)
-                return x.items[idx];
+            if (limb < T::_impl::item_count)
+                return x.items[T::_impl::little(limb)];
             return 0;
         }
         else
         {
             if constexpr (sizeof(T) <= sizeof(base_type))
             {
-                if (little(0) == idx)
+                if (limb == 0)
                     return static_cast<base_type>(x);
             }
-            else if (idx * sizeof(base_type) < sizeof(T))
-                return x >> (idx * base_bits); // & std::numeric_limits<base_type>::max()
+            else if (limb * sizeof(base_type) < sizeof(T))
+                return x >> (limb * base_bits); // & std::numeric_limits<base_type>::max()
             return 0;
         }
     }
