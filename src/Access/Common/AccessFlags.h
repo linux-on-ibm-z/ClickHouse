@@ -74,23 +74,27 @@ public:
 
     friend bool operator ==(const AccessFlags & left, const AccessFlags & right) { return left.flags == right.flags; }
     friend bool operator !=(const AccessFlags & left, const AccessFlags & right) { return !(left == right); }
-    friend bool operator <(const AccessFlags & left, const AccessFlags & right)
+    friend bool operator <(const AccessFlags & left, const AccessFlags & right) noexcept
     {
         if constexpr (std::endian::native == std::endian::big)
         {
-            uint64_t cmpl, cmpr;
-            for (int i = 0; i < 4; ++i)
+            static_assert(sizeof(Flags) % sizeof(uint64_t) == 0);
+            constexpr size_t chunks = sizeof(Flags) / sizeof(uint64_t);
+
+            const auto * left_bytes = reinterpret_cast<const char *>(&left.flags);
+            const auto * right_bytes = reinterpret_cast<const char *>(&right.flags);
+
+            for (size_t i = 0; i < chunks; ++i)
             {
-                reverseMemcpy(&cmpl, &left.flags + (i*8), 8);
-                reverseMemcpy(&cmpr, &right.flags + (i*8), 8);
-                if (cmpl == cmpr)
-                    continue;
-                return cmpl < cmpr;
+                const uint64_t left_word = unalignedLoadLittleEndian<uint64_t>(left_bytes + i * sizeof(uint64_t));
+                const uint64_t right_word = unalignedLoadLittleEndian<uint64_t>(right_bytes + i * sizeof(uint64_t));
+                if (left_word != right_word)
+                    return left_word < right_word;
             }
             return false;
         }
         else
-            return memcmp(&left.flags, &right.flags, sizeof(Flags)) < 0;
+            return std::memcmp(&left.flags, &right.flags, sizeof(Flags)) < 0;
     }
     friend bool operator >(const AccessFlags & left, const AccessFlags & right) { return right < left; }
     friend bool operator <=(const AccessFlags & left, const AccessFlags & right) { return !(right < left); }
